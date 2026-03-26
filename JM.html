@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>J&M Veículos | Rio Verde - GO</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        :root {
+            --primary: #0f172a;
+            --accent: #e11d48;
+            --whatsapp: #25d366;
+            --finance: #2563eb;
+            --bg: #f8fafc;
+        }
+
+        body { font-family: 'Open Sans', sans-serif; margin: 0; background: var(--bg); color: var(--primary); scroll-behavior: smooth; }
+
+        header { 
+            height: 380px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            text-align: center; color: white;
+            background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.8)), 
+                        url('https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&q=80&w=1920') no-repeat center center;
+            background-size: cover; background-attachment: fixed;
+        }
+
+        header h1 { font-family: 'Montserrat'; font-size: clamp(2.5rem, 8vw, 4rem); margin: 0; text-shadow: 2px 4px 15px rgba(0,0,0,0.5); }
+        .city-tag { background: var(--accent); padding: 5px 20px; border-radius: 50px; font-weight: bold; text-transform: uppercase; font-size: 0.8rem; margin-top: 10px; }
+
+        .info-loja { 
+            max-width: 900px; margin: -50px auto 40px; background: white; padding: 30px; 
+            border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); text-align: center; position: relative; z-index: 5;
+        }
+
+        .search-container { max-width: 600px; margin: 0 auto 40px; padding: 0 20px; }
+        .filter-group { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; justify-content: center; }
+        .btn-filter { padding: 10px 20px; border-radius: 50px; border: 1px solid #ddd; background: white; cursor: pointer; font-weight: 600; transition: 0.3s; }
+        .btn-filter.active { background: var(--primary); color: white; border-color: var(--primary); }
+        
+        #searchBar { width: 100%; padding: 18px 25px; border-radius: 15px; border: 2px solid #e2e8f0; font-size: 1rem; outline: none; box-sizing: border-box; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 25px; padding: 20px; max-width: 1200px; margin: 0 auto; }
+        
+        .card { background: white; border-radius: 25px; overflow: hidden; transition: 0.4s; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid #edf2f7; position: relative; }
+        .card:hover { transform: translateY(-10px); box-shadow: 0 20px 40px rgba(0,0,0,0.1); }
+        .card.vendido { filter: grayscale(0.9); opacity: 0.7; }
+        .card img { width: 100%; height: 220px; object-fit: cover; cursor: pointer; }
+        .card-body { padding: 20px; }
+        
+        .badge { position: absolute; top: 15px; right: 15px; padding: 5px 12px; border-radius: 5px; font-weight: bold; z-index: 10; color: white; font-size: 0.8rem; }
+        .bg-vendido { background: #000; }
+        .bg-novidade { background: #10b981; }
+
+        .card-vender {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            color: white; border-radius: 25px; padding: 30px; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; text-align: center; cursor: pointer;
+            border: 2px dashed rgba(255,255,255,0.2); transition: 0.3s; margin-bottom: 20px;
+        }
+        .card-vender:hover { border-color: var(--whatsapp); transform: scale(1.02); }
+        .icon-vender { font-size: 3rem; margin-bottom: 15px; filter: drop-shadow(0 0 10px rgba(37, 211, 102, 0.4)); }
+
+        .btn-action { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; text-decoration: none; border-radius: 12px; font-weight: 700; margin-top: 10px; transition: 0.3s; border: none; cursor: pointer; font-family: inherit; width: 100%; box-sizing: border-box; }
+        .btn-whats { background: var(--whatsapp); color: white; }
+        .btn-finance { background: var(--finance); color: white; }
+
+        .admin { background: white; max-width: 600px; margin: 30px auto; padding: 30px; border-radius: 20px; display: none; flex-direction: column; gap: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .admin input:not([type="checkbox"]), .admin textarea, .admin select { padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; width: 100%; box-sizing: border-box; }
+        
+        .check-group { display: flex; align-items: center; gap: 10px; cursor: pointer; width: fit-content; font-weight: 600; padding: 5px 0; }
+        .check-group input { width: 18px !important; height: 18px !important; margin: 0; cursor: pointer; }
+
+        .modal { position: fixed; top:0; left:0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); display: none; justify-content: center; align-items: center; z-index: 2000; }
+        .modal-content { width: 95%; max-width: 850px; background: white; border-radius: 25px; overflow: hidden; max-height: 95vh; display: flex; flex-direction: column; position: relative; }
+        .slider { position: relative; height: 400px; background: #000; overflow: hidden; display: flex; align-items: center; }
+        .slides { display: flex; transition: transform 0.4s ease-in-out; height: 100%; width: 100%; }
+        .slide { min-width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+        .slide img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .arrow { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.2); color: white; padding: 15px; cursor: pointer; border-radius: 50%; z-index: 100; border: none; font-size: 20px; backdrop-filter: blur(5px); }
+        .close-modal { position: absolute; top: 15px; right: 20px; color: white; font-size: 40px; cursor: pointer; z-index: 210; }
+        .modal-info { padding: 20px; overflow-y: auto; }
+
+        footer { background: var(--primary); color: white; padding: 40px 20px; text-align: center; margin-top: 50px; }
+        .btn-admin-toggle { position: fixed; bottom: 20px; left: 20px; background: var(--primary); border: none; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; z-index: 100; opacity: 0.2; }
+
+        @media (max-width: 768px) { .slider { height: 280px; } .modal-content { height: 100%; border-radius: 0; } }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>J&M VEÍCULOS</h1>
+    <div class="city-tag">📍 Rio Verde - GO</div>
+</header>
+
+<section class="info-loja">
+    <h2 style="font-family: 'Montserrat'; margin: 0;">🚗 J&M Veículos | Revenda Multimarcas</h2>
+    <p style="color: #64748b; margin: 10px 0;">Compra • Venda • Troca • Financiamento</p>
+    <div style="font-weight: 800; color: var(--accent); font-size: 1.1rem;">🔥 As melhores taxas de Rio Verde</div>
+</section>
+
+<div class="search-container">
+    <div class="filter-group">
+        <button class="btn-filter active" onclick="setCategoria('TUDO', this)">Todos</button>
+        <button class="btn-filter" onclick="setCategoria('CARRO', this)">Carros</button>
+        <button class="btn-filter" onclick="setCategoria('MOTO', this)">Motos</button>
+    </div>
+    <input type="text" id="searchBar" placeholder="Pesquisar modelo..." onkeyup="filtrar()">
+</div>
+
+<button class="btn-admin-toggle" onclick="ativarAdmin()">⚙️</button>
+
+<div id="admin" class="admin">
+    <h3 id="adminTitle" style="margin: 0">Cadastrar Veículo</h3>
+    <select id="tipo">
+        <option value="CARRO">Carro</option>
+        <option value="MOTO">Moto</option>
+    </select>
+    <input id="nome" placeholder="Modelo (ex: Toyota Hilux SRX)">
+    <input id="ano" placeholder="Ano (ex: 2022/2023)">
+    <input id="preco" type="number" placeholder="Preço (Somente números, ex: 150000)">
+    <textarea id="desc" rows="4" placeholder="Descrição completa (Opcionais, KM, etc)"></textarea>
+    
+    <div style="display: flex; gap: 20px;">
+        <label class="check-group">
+            <input type="checkbox" id="vendidoCheck"> Vendido
+        </label>
+        <label class="check-group">
+            <input type="checkbox" id="novidadeCheck"> Novidade
+        </label>
+    </div>
+
+    <input type="file" id="fileInput" multiple>
+    
+    <div style="display: flex; gap: 10px;">
+        <button style="flex: 2; background: var(--primary); color: white; padding: 15px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold;" onclick="addCar()">SALVAR NO FIREBASE</button>
+        <button id="btnCancelar" style="flex: 1; background: #e2e8f0; border: none; border-radius: 10px; display: none;" onclick="location.reload()">CANCELAR</button>
+    </div>
+</div>
+
+<div class="grid" id="lista"></div>
+
+<div id="modal" class="modal">
+    <div class="modal-content">
+        <span class="close-modal" onclick="fecharModal()">&times;</span>
+        <div class="slider">
+            <button class="arrow" style="left:15px" onclick="voltar()">❮</button>
+            <button class="arrow" style="right:15px" onclick="avancar()">❯</button>
+            <div class="slides" id="modalSlides"></div>
+        </div>
+        <div class="modal-info">
+            <h2 id="mNome" style="margin:0; font-family:'Montserrat'"></h2>
+            <div id="mDesc" style="margin: 15px 0; color: #475569; white-space: pre-wrap; line-height: 1.6;"></div>
+            <h2 id="mPreco" style="color: var(--accent); margin-bottom: 20px;"></h2>
+            <div id="areaBotoes">
+                <button id="btnZap" class="btn-action btn-whats">TENHO INTERESSE</button>
+                <button id="btnSimular" class="btn-action btn-finance">SIMULAR FINANCIAMENTO</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer>
+    <p><strong>J&M Veículos - Rio Verde, GO</strong></p>
+    <p>📱 (64) 9296-8862</p>
+    <p>© 2024 - Qualidade e Confiança.</p>
+</footer>
+
+<script>
+    // CONFIGURAÇÃO REAL DO SEU PROJETO
+    const firebaseConfig = {
+        apiKey: "AIzaSyDsqLP1p9FzB2hOQo1GMX674hA08bUcx2s",
+        authDomain: "jm-veiculos.firebaseapp.com",
+        projectId: "jm-veiculos",
+        storageBucket: "jm-veiculos.firebasestorage.app",
+        messagingSenderId: "18971459678",
+        appId: "1:18971459678:web:3007d3927b353b41e934cf"
+    };
+
+    // Inicializa Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const TELEFONE = "556492968862";
+    let carros = [];
+    let imagensTemp = [];
+    let editIndex = null;
+    let categoriaAtual = "TUDO";
+    let currentIndex = 0;
+
+    // ESCUTA O BANCO DE DADOS EM TEMPO REAL
+    db.collection("veiculos").onSnapshot((snapshot) => {
+        carros = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        }));
+        render();
+    });
+
+    function ativarAdmin(){
+        if(prompt("Senha:") === "1234") {
+            document.getElementById("admin").style.display = "flex";
+            render();
+        }
+    }
+
+    function setCategoria(cat, btn) {
+        categoriaAtual = cat;
+        document.querySelectorAll('.btn-filter').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        render();
+    }
+
+    const fileInput = document.getElementById("fileInput");
+    fileInput.addEventListener("change", function(){
+        const files = Array.from(this.files);
+        Promise.all(files.map(file => {
+            return new Promise(resolve => {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    const img = new Image();
+                    img.src = e.target.result;
+                    img.onload = () => {
+                        const canvas = document.createElement("canvas");
+                        const ctx = canvas.getContext("2d");
+                        canvas.width = 800;
+                        canvas.height = img.height * (800 / img.width);
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        resolve(canvas.toDataURL("image/jpeg", 0.6));
+                    };
+                };
+                reader.readAsDataURL(file);
+            });
+        })).then(imgs => imagensTemp = imgs);
+    });
+
+    async function addCar(){
+        const nomeVal = document.getElementById("nome").value;
+        if(!nomeVal) return alert("Preencha o nome!");
+
+        const fFinal = imagensTemp.length ? imagensTemp : (editIndex !== null ? carros[editIndex].fotos : []);
+        
+        const novo = {
+            tipo: document.getElementById("tipo").value,
+            nome: nomeVal,
+            ano: document.getElementById("ano").value,
+            preco: parseFloat(document.getElementById("preco").value) || 0,
+            desc: document.getElementById("desc").value,
+            vendido: document.getElementById("vendidoCheck").checked,
+            novidade: document.getElementById("novidadeCheck").checked,
+            fotos: fFinal
+        };
+
+        try {
+            if(editIndex !== null) {
+                await db.collection("veiculos").doc(carros[editIndex].id).update(novo);
+                alert("Atualizado com sucesso!");
+            } else {
+                await db.collection("veiculos").add(novo);
+                alert("Cadastrado com sucesso!");
+            }
+            location.reload();
+        } catch (e) {
+            console.error(e);
+            alert("Erro ao salvar. Verifique se as fotos são muito grandes.");
+        }
+    }
+
+    function render(){
+        const lista = document.getElementById("lista");
+        const busca = document.getElementById("searchBar").value.toLowerCase();
+        const isAdmin = document.getElementById("admin").style.display === "flex";
+        lista.innerHTML = "";
+
+        carros.forEach((c, i) => {
+            if((categoriaAtual === "TUDO" || c.tipo === categoriaAtual) && c.nome.toLowerCase().includes(busca)){
+                lista.innerHTML += `
+                <div class="card ${c.vendido ? 'vendido' : ''}">
+                    ${c.vendido ? '<div class="badge bg-vendido">VENDIDO</div>' : (c.novidade ? '<div class="badge bg-novidade">NOVIDADE</div>' : '')}
+                    <img src="${c.fotos && c.fotos[0] ? c.fotos[0] : 'https://via.placeholder.com/400x300'}" onclick="abrirModal(${i})">
+                    <div class="card-body">
+                        <small style="font-weight:600; color:#64748b">${c.ano}</small>
+                        <h4 style="margin:5px 0; text-transform:uppercase">${c.nome}</h4>
+                        <b style="font-size:1.5rem; color:var(--primary)">R$ ${c.preco.toLocaleString('pt-br')}</b>
+                        ${!c.vendido ? `<button onclick="abrirModal(${i})" class="btn-action btn-whats">Ver Detalhes</button>` : ''}
+                        ${isAdmin ? `<div style="display:flex; gap:5px; margin-top:10px">
+                            <button onclick="editar(${i})" style="flex:1; border:1px solid #ccc; padding:8px; border-radius:8px;">⚙️</button>
+                            <button onclick="excluir('${c.id}')" style="flex:1; border:1px solid red; color:red; padding:8px; border-radius:8px;">🗑️</button>
+                        </div>` : ''}
+                    </div>
+                </div>`;
+            }
+        });
+
+        lista.innerHTML += `
+            <div class="card-vender" onclick="enviarZapVenda()">
+                <div class="icon-vender">💰</div>
+                <h3 style="margin: 0; font-family: Montserrat;">QUER VENDER SEU VEÍCULO?</h3>
+                <p style="font-size: 0.9rem; margin: 10px 0; opacity: 0.9;">Temos a melhor avaliação de Rio Verde!</p>
+                <div style="background: var(--whatsapp); color: white; padding: 10px 25px; border-radius: 50px; font-weight: bold; margin-top: 5px;">AVALIAR AGORA</div>
+            </div>
+        `;
+    }
+
+    function abrirModal(i){
+        const c = carros[i];
+        currentIndex = 0;
+        document.getElementById("mNome").innerText = c.nome + " (" + c.ano + ")";
+        document.getElementById("mDesc").innerText = c.desc;
+        document.getElementById("mPreco").innerText = c.vendido ? "VENDIDO" : "R$ " + c.preco.toLocaleString('pt-br');
+        document.getElementById("modalSlides").innerHTML = c.fotos.map(f => `<div class="slide"><img src="${f}"></div>`).join("");
+        document.getElementById("areaBotoes").style.display = c.vendido ? "none" : "block";
+        
+        document.getElementById("btnZap").onclick = () => {
+            const m = encodeURIComponent(`Olá J&M Veículos!\nTenho interesse no veículo: *${c.nome}*\nValor: *R$ ${c.preco.toLocaleString('pt-br')}*\nAinda está disponível?`);
+            window.open(`https://wa.me/${TELEFONE}?text=${m}`, '_blank');
+        };
+
+        document.getElementById("btnSimular").onclick = () => {
+            const m = encodeURIComponent(`Olá!\nGostaria de simular financiamento para:\n*${c.nome} (${c.ano})*.`);
+            window.open(`https://wa.me/${TELEFONE}?text=${m}`, '_blank');
+        };
+        
+        document.getElementById("modal").style.display = "flex";
+        document.body.style.overflow = "hidden";
+        updateSlider();
+    }
+
+    function fecharModal(){ document.getElementById("modal").style.display="none"; document.body.style.overflow = "auto"; }
+    function updateSlider(){ document.getElementById("modalSlides").style.transform = `translateX(-${currentIndex * 100}%)`; }
+    function avancar(){ const total = document.getElementById("modalSlides").children.length; if(total > 1) { currentIndex = (currentIndex + 1) % total; updateSlider(); } }
+    function voltar(){ const total = document.getElementById("modalSlides").children.length; if(total > 1) { currentIndex = (currentIndex - 1 + total) % total; updateSlider(); } }
+
+    function editar(i){
+        const c = carros[i];
+        document.getElementById("nome").value = c.nome;
+        document.getElementById("ano").value = c.ano;
+        document.getElementById("preco").value = c.preco;
+        document.getElementById("desc").value = c.desc;
+        document.getElementById("tipo").value = c.tipo || "CARRO";
+        document.getElementById("vendidoCheck").checked = c.vendido;
+        document.getElementById("novidadeCheck").checked = c.novidade;
+        editIndex = i;
+        document.getElementById("adminTitle").innerText = "Editando: " + c.nome;
+        document.getElementById("btnCancelar").style.display = "block";
+        window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+
+    async function excluir(id){ if(confirm("Excluir veículo permanentemente?")){ await db.collection("veiculos").doc(id).delete(); } }
+    function filtrar(){ render(); }
+    function enviarZapVenda() {
+        const msg = encodeURIComponent("Olá J&M Veículos!\nGostaria de uma avaliação para o meu veículo.");
+        window.open(`https://wa.me/${TELEFONE}?text=${msg}`, '_blank');
+    }
+
+</script>
+</body>
+</html>
